@@ -2,6 +2,7 @@
 
 using CairoMakie
 using AttractorsQGP
+Cairo.activate!()
 
 """
     looking_for_plateu()
@@ -11,20 +12,19 @@ looking_for_plateu()
 
 procedure created for using the all type of lpca combination
 """
-
 function looking_for_plateu()
-    for i = K
-        for j = taus
+    for i in K
+        for j in taus
             figures_mis[(i, j)] = marchenko(mis, D = 2, K_range = [6:2:150...], K = i, tau = j)
             figures_hjsw[(i, j)] = marchenko(hjsw, D = 3, K_range = [6:2:150...], K = i, tau = j)
         end
     end
-    for ((i, j), result) = figures_hjsw
+    for ((i, j), result) in figures_hjsw
         filename = "publication_lpca/plateu/HJSWdpr_K_$(i)_tau_$(j).pdf"
         save(filename, result.fig)
         println("Zapisano: $(filename)")
     end
-    for ((i, j), result) = figures_mis
+    for ((i, j), result) in figures_mis
         filename = "publication_lpca/plateu/MISdpr_K_$(i)_tau_$(j).pdf"
         save(filename, result.fig)
         println("Zapisano: $(filename)")
