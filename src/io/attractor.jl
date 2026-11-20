@@ -81,7 +81,7 @@ function _resolve_attractor_data(attr_input, dataset = nothing)
     elseif attr_input isa AbstractMatrix{<:Real}
         return attr_input
     else
-        throw(ArgumentError("Nieobsługiwany typ parametru attractor: $(typeof(attr_input)). Oczekiwano Bool (true/false), AbstractMatrix lub AbstractHydroModel."))
+        throw(ArgumentError("Unsupported attractor argument type: $(typeof(attr_input)). Expected Bool (true/false), AbstractMatrix, or AbstractHydroModel."))
     end
 end
 
@@ -219,7 +219,7 @@ end
 """
     get_attractor_line_for_frame(dataset::AbstractMatrix{<:Real}, attractor_universe::AbstractMatrix{<:Real}, t::Real, xdef, ydef; limits=nothing, n_points=150)
 
-Oblicza dokładne współrzędne linii teoretycznego atraktora dla wybranej klatki czasowej `t`.
+Computes the theoretical attractor line coordinates for a selected time frame `t`.
 """
 function get_attractor_line_for_frame(
         dataset::AbstractMatrix{<:Real},

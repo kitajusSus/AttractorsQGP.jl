@@ -49,7 +49,7 @@ using Statistics
     return out
 end
 
-@views function compute_local_pr_dimension(points::AbstractMatrix{<:Real}; k::Integer = 16)
+@views function compute_local_pr_dimension(points::AbstractMatrix{<:Real}; k::Integer)
     n, d = size(points)
     eff_k = clamp(Int(k), 2, n)
 
@@ -75,7 +75,7 @@ end
         mul!(C, Y', Y)
         C ./= (eff_k - 1)
 
-        evals = eigvals!(Symmetric(C))
+        evals = eigvals!(C)
         for j in 1:d
             evals[j] = max(evals[j], 0.0)
         end
@@ -126,6 +126,11 @@ function apply_normalization(X::AbstractMatrix{<:Real}, method::Union{Symbol, Fu
         σ = std(Xf, dims = 1)
         σ[σ .== 0.0] .= 1.0
         return (Xf .- μ) ./ σ
+    elseif method == :var1
+        scales0 = std(X, dims = 1)
+        scales0[scales0 .== 0.0] .= 1.0
+        return X ./ scales0
+
     elseif method === :none || method === :raw
         return Matrix{Float64}(X)
     else

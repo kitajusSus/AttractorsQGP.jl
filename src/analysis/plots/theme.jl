@@ -202,9 +202,21 @@ function _split_trajectories(dataset::AbstractMatrix{<:Real})
     return [starts[k]:(k < length(starts) ? starts[k + 1] - 1 : size(dataset, 1)) for k in eachindex(starts)]
 end
 
+function _phase_space_grid_geometry(n_slices::Integer; has_colorbar::Bool = false, figure_size = nothing)
+    ncols = min(3, max(1, Int(n_slices)))
+    nrows = ceil(Int, max(1, Int(n_slices)) / ncols)
+    padding = (60, 50, 40, 40)
+    colgap = 55
+    rowgap = 60
+    extra_colorbar_w = has_colorbar ? 160 : 0
+    default_size = (480 * ncols + 60 + extra_colorbar_w, 420 * nrows + 40)
+    resolved_size = isnothing(figure_size) ? default_size : figure_size
+    return (; ncols, nrows, padding, colgap, rowgap, size = resolved_size)
+end
+
 function _extract_column_or_key(data_slice::AbstractMatrix{<:Real}, def::Union{Symbol, Integer, Tuple})
     if def isa Integer
-        return L"\text{Kolumna } %$(def)", data_slice[:, def]
+        return L"\text{Column } %$(def)", data_slice[:, def]
     elseif def === :tau || def === :t
         return L"\tau\,[\mathrm{fm}/c]", data_slice[:, 1]
     else

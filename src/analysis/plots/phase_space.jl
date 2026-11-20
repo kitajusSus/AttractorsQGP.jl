@@ -1,35 +1,38 @@
 """
-    plot_phase_space_grid(dataset, times, xdef, ydef; attractor=nothing, attractor_points=500, show_legend=false, kwargs...) -> Figure
+    plot_phase_space_grid(dataset, times, xdef, ydef; attractor=false, attractor_points=500, show_legend=false, kwargs...) -> Figure
+    plot_phase_space_grid(dataset, times, xdef, ydef, attractor::Bool; kwargs...) -> Figure
 
-Rysuje siatkę przekrojów czasowych przestrzeni fazowej dla wybranych chwil `times`.
-Obsługuje zarówno macierze 2D (`AbstractMatrix`), jak i tablice 3D symulacji (`AbstractArray{<:Real, 3}`).
+Plots a grid of phase-space time slices for the selected proper times `times`.
+Supports both 2D matrices (`AbstractMatrix`) and 3D simulation arrays (`AbstractArray{<:Real, 3}`).
 
-# Argumenty pozycyjne:
-- `dataset`: Zbiór danych (tablica 3D `[trajektorie, kroki czasowe, zmienne]` lub macierz 2D `[punkty, kolumny]`).
-- `times`: Wektor chwil czasowych \$\\tau\$ dla poszczególnych paneli siatki (np. `[0.2, 0.4, 0.6, 1.0]`).
-- `xdef`: Zmienna na osi X (np. `:T`, `:tauT`, `:w`, `:T_norm`).
-- `ydef`: Zmienna na osi Y (np. `:A`, `:B`, `:A_norm`, `:Tdot`).
+# Positional arguments:
+- `dataset`: Input dataset (3D array `[trajectories, time_steps, variables]` or 2D matrix `[points, columns]`).
+- `times`: Vector of proper times \$\\tau\$ for each grid panel (e.g. `[0.2, 0.4, 0.6, 1.0]`).
+- `xdef`: Horizontal axis variable (e.g. `:T`, `:tauT`, `:w`, `:T_norm`).
+- `ydef`: Vertical axis variable (e.g. `:A`, `:B`, `:A_norm`, `:Tdot`).
+- `attractor::Bool` (optional positional): Toggle drawing the theoretical attractor curve (`true` or `false`).
 
-# Dostępne definicje osi (`xdef`, `ydef`):
-- `:T`: Temperatura \$T\\,[\\mathrm{fm}^{-1}]\$
-- `:A`: Anizotropia ciśnień \$\\mathcal{A}\$
-- `:B`: Mod niehydrodynamiczny \$\\mathcal{B}\$ (dla modeli takich jak HJSW)
-- `:tauT` / `:w`: Skalowana zmienna atraktora \$w = \\tau T\$
-- `:Tdot`: Pochodna temperatury \$\\dot{T}\\,[\\mathrm{fm}^{-2}]\$
-- `:T_norm`, `:A_norm`, `:B_norm`: Zmienne znormalizowane do wartości maksymalnych
+# Available axis definitions (`xdef`, `ydef`):
+- `:T`: Temperature \$T\\,[\\mathrm{fm}^{-1}]\$
+- `:A`: Pressure anisotropy \$\\mathcal{A}\$
+- `:B`: Non-hydrodynamic mode \$\\mathcal{B}\$ (for models such as HJSW)
+- `:tauT` / `:w`: Scaled attractor variable \$w = \\tau T\$
+- `:Tdot`: Temperature derivative \$\\dot{T}\\,[\\mathrm{fm}^{-2}]\$
+- `:T_norm`, `:A_norm`, `:B_norm`: Variables normalized by their slice maxima
 
-# Argumenty nazwane (`kwargs`):
-- `attractor = nothing`: Rysuje teoretyczną krzywą atraktora (`true`, obiekt `Attractor` lub ścieżka).
-- `attractor_points::Int = 500`: Liczba punktów na krzywej atraktora.
-- `show_legend::Bool = false`: Czy wyświetlić legendę na wykresie.
+# Keyword arguments (`kwargs`):
+- `attractor = false`: Draw the theoretical attractor curve (`true`/`false`, an `AbstractHydroModel`, or an attractor data matrix).
+- `attractor_points::Int = 500`: Number of points sampled along the attractor curve.
+- `show_legend::Bool = false`: Whether to display the legend on each panel.
 
-# Przykład:
+# Example:
 ```julia
 times = [0.2, 0.4, 0.6, 1.0]
-# Wykres (T, A):
+# Plot (T, A) with attractor:
 fig = plot_phase_space_grid(mis, times, :T, :A; attractor = true)
+fig = plot_phase_space_grid(mis, times, :T, :A, true)
 
-# Wykres w zmiennych atraktora (tau*T, A):
+# Plot in attractor variables (tau*T, A):
 fig = plot_phase_space_grid(mis, times, :tauT, :A; attractor = true)
 ```
 """
@@ -68,21 +71,21 @@ function plot_phase_space_grid(
         times,
         xdef,
         ydef;
-        attractor = nothing,
+        attractor = false,
         Attractor = nothing,
         attractor_points::Int = 500,
         show_legend::Bool = false,
+        figure_size = nothing,
         kwargs...
     )
     set_publication_theme()
     palette = Makie.theme(:Palette).color[]
 
-    n = length(times)
-    ncols = min(3, n)
-    nrows = ceil(Int, n / ncols)
-    fig = Figure(size = (480 * ncols + 60, 420 * nrows + 40), figure_padding = (60, 50, 40, 40))
-    colgap!(fig.layout, 55)
-    rowgap!(fig.layout, 60)
+    geom = _phase_space_grid_geometry(length(times); has_colorbar = false, figure_size = figure_size)
+    ncols, nrows = geom.ncols, geom.nrows
+    fig = Figure(size = geom.size, figure_padding = geom.padding)
+    colgap!(fig.layout, geom.colgap)
+    rowgap!(fig.layout, geom.rowgap)
 
     lims = get_limits(dataset, xdef, ydef; times = times)
     raw_attr = isnothing(Attractor) ? attractor : Attractor
@@ -119,7 +122,7 @@ function plot_phase_space_grid(
                 n_points = attractor_points,
             )
             xlims!(ax, 0, lims[2])
-            lines!(ax, attr_line.x, attr_line.y; color = (RGBAf(176 / 255, 0, 0, 1.0), 0.86), linewidth = 5, label = "Atraktor")
+            lines!(ax, attr_line.x, attr_line.y; color = (RGBAf(176 / 255, 0, 0, 1.0), 0.86), linewidth = 5, label = "Attractor")
             show_legend && axislegend(ax, position = :rt)
         end
 
@@ -130,8 +133,17 @@ function plot_phase_space_grid(
             strokecolor = (palette[9], 0.01), strokewidth = 0.2
         )
     end
+    for c in 1:ncols
+        colsize!(fig.layout, c, Relative(1 / ncols))
+    end
+    for r in 1:nrows
+        rowsize!(fig.layout, r, Relative(1 / nrows))
+    end
     return fig
 end
+
+plot_phase_space_grid(dataset::AbstractMatrix{<:Real}, times, xdef, ydef, attractor::Bool; kwargs...) =
+    plot_phase_space_grid(dataset, times, xdef, ydef; attractor = attractor, kwargs...)
 
 function plot_phase_space_grid_3d(
         dataset::AbstractMatrix{<:Real},
@@ -190,7 +202,7 @@ function plot_phase_space_grid_3d(
 
         if !isnothing(attr_data)
             attr_x, attr_y, attr_z = _project_attractor_3d(dataset, attr_data, selected, xfn, yfn, zfn, attractor_points)
-            lines!(ax, attr_x, attr_y, attr_z; color = (RGBAf(176 / 255, 0, 0, 1.0), 0.9), linewidth = 4, label = "Atraktor")
+            lines!(ax, attr_x, attr_y, attr_z; color = (RGBAf(176 / 255, 0, 0, 1.0), 0.9), linewidth = 4, label = "Attractor")
             show_legend && axislegend(ax, position = :rt)
         end
 
@@ -233,7 +245,7 @@ function plot_attractor(
 
     if !isnothing(attr_data)
         omega_attr = attr_data[:, 1] .* attr_data[:, 2]
-        lines!(ax, omega_attr, attr_data[:, 3], color = (:red, 1), linewidth = 7.0, label = L"\text{Teoretyczny atraktor}")
+        lines!(ax, omega_attr, attr_data[:, 3], color = (:red, 1), linewidth = 7.0, label = L"\text{Theoretical attractor}")
         axislegend(ax, position = :rt)
     end
 
@@ -264,15 +276,15 @@ function plot_thermodynamics_evolution(dataset::AbstractMatrix{<:Real})
     trajektorie = _split_trajectories(dataset)[1:10:end]
 
     fig = Figure(size = (1200, 700))
-    ax1 = Axis(fig[1, 1], title = L"\text{Ewolucja Temperatury } T\,[\mathrm{fm}^{-1}]\; \text{w czasie własnym } \tau", xlabel = L"\tau\,[\mathrm{fm}/c]", ylabel = L"T\,[\mathrm{fm}^{-1}]")
-    ax2 = Axis(fig[2, 1], title = L"\text{Ewolucja Anizotropii}\; \mathcal{A}(\tau)\; \text{ w czasie własnym}", xlabel = L"\tau\,[\mathrm{fm}/c]", ylabel = L"\mathcal{A}")
+    ax1 = Axis(fig[1, 1], title = L"\text{Temperature evolution } T\,[\mathrm{fm}^{-1}]\; \text{in proper time } \tau", xlabel = L"\tau\,[\mathrm{fm}/c]", ylabel = L"T\,[\mathrm{fm}^{-1}]")
+    ax2 = Axis(fig[2, 1], title = L"\text{Anisotropy evolution } \mathcal{A}(\tau)\; \text{in proper time}", xlabel = L"\tau\,[\mathrm{fm}/c]", ylabel = L"\mathcal{A}")
 
     for tr in trajektorie
         lines!(ax1, dataset[tr, 1], dataset[tr, 2], color = (palette[3], 0.2), linewidth = 1.5)
         lines!(ax2, dataset[tr, 1], dataset[tr, 3], color = (palette[2], 0.2), linewidth = 1.5)
     end
 
-    hlines!(ax2, [0.0], color = :red, linestyle = :dash, linewidth = 2.0, label = L"\mathcal{A}=0\;(\text{Anizotropia} = 0)")
+    hlines!(ax2, [0.0], color = :red, linestyle = :dash, linewidth = 2.0, label = L"\mathcal{A}=0\;(\text{Anisotropy} = 0)")
     axislegend(ax2, position = :rt)
     linkxaxes!(ax1, ax2)
     return fig
@@ -284,12 +296,12 @@ function plot_phase_space_evolution(dataset::AbstractMatrix{<:Real})
     trajektorie = _split_trajectories(dataset)[1:10:end]
 
     fig = Figure(size = (950, 620))
-    ax = Axis(fig[1, 1], title = L"\text{Ewolucja w przestrzeni fazowej } (T, \mathcal{A})\; \text{w czasie własnym } \tau", xlabel = L"T\,[\mathrm{fm}^{-1}]", ylabel = L"\mathcal{A}")
+    ax = Axis(fig[1, 1], title = L"\text{Phase-space evolution } (T, \mathcal{A})\; \text{in proper time } \tau", xlabel = L"T\,[\mathrm{fm}^{-1}]", ylabel = L"\mathcal{A}")
     for (i, tr) in enumerate(trajektorie)
         col = palette[mod1(i, length(palette))]
         lines!(ax, dataset[tr, 2], dataset[tr, 3], color = (col, 0.75), linewidth = 1.5)
     end
-    hlines!(ax, [0.0], color = :black, linestyle = :dash, linewidth = 2.0, label = L"\mathcal{A}=0\;(\text{Anizotropia} = 0)")
+    hlines!(ax, [0.0], color = :black, linestyle = :dash, linewidth = 2.0, label = L"\mathcal{A}=0\;(\text{Anisotropy} = 0)")
     axislegend(ax, position = :rt)
     return fig
 end
@@ -311,9 +323,9 @@ function plot_attractor_Aw_T(
     fig = Figure(size = (850, 600))
     ax = Axis(
         fig[1, 1],
-        title = L"\text{Atraktor }\mathcal{A}(\omega)\text{ dla } T = %$(round(T_zadana, digits=3))\,\mathrm{fm}^{-1}",
-        xlabel = L"\text{Czas uniwersalny } \omega = \tau T",
-        ylabel = L"\text{Anizotropia } \mathcal{A} (w)"
+        title = L"\text{Attractor }\mathcal{A}(\omega)\text{ for } T = %$(round(T_zadana, digits=3))\,\mathrm{fm}^{-1}",
+        xlabel = L"\text{Universal time } \omega = \tau T",
+        ylabel = L"\text{Anisotropy } \mathcal{A}(\omega)"
     )
 
     raw_attr = isnothing(Attractor) ? attractor : Attractor
@@ -321,10 +333,10 @@ function plot_attractor_Aw_T(
 
     if !isnothing(attr_data)
         omega_attr = attr_data[:, 1] .* attr_data[:, 2]
-        lines!(ax, omega_attr, attr_data[:, 3], color = :red, linewidth = 3.0, label = L"\text{Teoretyczny atraktor}")
+        lines!(ax, omega_attr, attr_data[:, 3], color = :red, linewidth = 3.0, label = L"\text{Theoretical attractor}")
     end
     palette = Makie.theme(:Palette).color[]
-    scatter!(ax, omega_slice, A_slice, markersize = 8, color = (palette[1], 0.6), strokecolor = :white, strokewidth = 0.5, label = L"\text{Dane symulacji}")
+    scatter!(ax, omega_slice, A_slice, markersize = 8, color = (palette[1], 0.6), strokecolor = :white, strokewidth = 0.5, label = L"\text{Simulation data}")
     axislegend(ax, position = :rb)
     return fig
 end

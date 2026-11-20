@@ -7,11 +7,11 @@ function _prepare_pr_phase_space_points(
         eff_k::Integer = 120,
         n_calc::Integer = 10_000,
         n_plot::Integer = 5_000,
-        seed::Integer = 42
+        seed::Integer = 5
     )
     _, raw_slice = get_tau_slice(dataset, tau; feature_cols = feature_indices)
     calc_slice = if size(raw_slice, 1) > n_calc
-        raw_slice[randperm(MersenneTwister(seed), size(raw_slice, 1))[1:n_calc], :]
+        raw_slice[randperm(Xoshiro(seed), size(raw_slice, 1))[1:n_calc], :]
     else
         raw_slice
     end
@@ -22,7 +22,7 @@ function _prepare_pr_phase_space_points(
     pts = return_normalized ? norm_slice : calc_slice
     d_vals = res.d_pr
     if size(pts, 1) > n_plot
-        p_idxs = randperm(MersenneTwister(seed + 10_000), size(pts, 1))[1:n_plot]
+        p_idxs = randperm(Xoshiro(seed + 10_000), size(pts, 1))[1:n_plot]
         pts = pts[p_idxs, :]
         d_vals = d_vals[p_idxs]
     end
@@ -59,7 +59,7 @@ end
         append!(all_indices, rows)
         append!(all_dims, d_local)
     end
-    isempty(all_indices) && error("Nie znaleziono żadnych punktów danych dla podanych kryteriów czasu.")
+    isempty(all_indices) && error("No data points found for the specified time criteria.")
 
     sub_dataset = dataset[all_indices, :]
     lbl_x, vals_x = _extract_column_or_key(sub_dataset, zmienna_x)
@@ -70,19 +70,19 @@ end
 
     if zmienna_z !== nothing
         lbl_z, vals_z = _extract_column_or_key(sub_dataset, zmienna_z)
-        default_title = isnothing(tytuł_wykresu) ? L"\text{Lokalny wymiar } d_{\mathrm{lokalny}} \text{ w przestrzeni fazowej 3D}" : tytuł_wykresu
+        default_title = isnothing(tytuł_wykresu) ? L"\text{Local dimension } d_{\mathrm{local}} \text{ in 3D phase space}" : tytuł_wykresu
         ax3 = Axis3(fig[1, 1], title = default_title, xlabel = lbl_x, ylabel = lbl_y, zlabel = lbl_z, azimuth = 1.3 * π, elevation = 0.15 * π)
         for (i, d_val) in enumerate(unique_dims)
             mask = all_dims .== d_val
-            scatter!(ax3, vals_x[mask], vals_y[mask], vals_z[mask]; color = (palette[mod1(i, length(palette))], przezroczystość), markersize = rozmiar_punktu, strokewidth = 0.2, strokecolor = :white, label = L"d_{\mathrm{lokalny}} = %$(Int(round(d_val)))")
+            scatter!(ax3, vals_x[mask], vals_y[mask], vals_z[mask]; color = (palette[mod1(i, length(palette))], przezroczystość), markersize = rozmiar_punktu, strokewidth = 0.2, strokecolor = :white, label = L"d_{\mathrm{local}} = %$(Int(round(d_val)))")
         end
         axislegend(ax3, position = :rt)
     else
-        default_title = isnothing(tytuł_wykresu) ? L"\text{Lokalny wymiar } d_{\mathrm{lokalny}} \text{ w przestrzeni fazowej}" : tytuł_wykresu
+        default_title = isnothing(tytuł_wykresu) ? L"\text{Local dimension } d_{\mathrm{local}} \text{ in phase space}" : tytuł_wykresu
         ax2 = Axis(fig[1, 1], title = default_title, xlabel = lbl_x, ylabel = lbl_y, xautolimitmargin = (0.05, 0.05), yautolimitmargin = (0.05, 0.05))
         for (i, d_val) in enumerate(unique_dims)
             mask = all_dims .== d_val
-            scatter!(ax2, vals_x[mask], vals_y[mask]; color = (palette[mod1(i, length(palette))], przezroczystość), markersize = rozmiar_punktu, strokewidth = 0.2, strokecolor = :white, label = L"d_{\mathrm{lokalny}} = %$(Int(round(d_val)))")
+            scatter!(ax2, vals_x[mask], vals_y[mask]; color = (palette[mod1(i, length(palette))], przezroczystość), markersize = rozmiar_punktu, strokewidth = 0.2, strokecolor = :white, label = L"d_{\mathrm{local}} = %$(Int(round(d_val)))")
         end
         axislegend(ax2, position = :rt)
     end
@@ -140,7 +140,7 @@ function plot_pr_phase_space_slice_3d(
         figure_size = (950, 750),
         n_calc = 10_000,
         n_plot = 5_000,
-        seed = 42,
+        seed = 5,
         k::Integer = 120,
         k_neighbor::Union{Nothing, Integer} = nothing
     )
@@ -181,22 +181,21 @@ function plot_pr_phase_space_grid_2d(
         y_label = L"\mathcal{A}",
         colormap = lpca_style,
         color_limits = (1.0, 2.0),
-        normalize_method = :zscore,
+        normalize_method = :var1,
         return_normalized = false,
-        figure_size = (1450, 1200),
+        figure_size = nothing,
         n_calc = 10_000,
         n_plot = 5_000,
-        seed = 42,
-        k::Integer = 120,
+        seed = 5,
+        k::Integer = 71,
         k_neighbor::Union{Nothing, Integer} = nothing
     )
     set_publication_theme()
     eff_k = something(k_neighbor, k)
-    slice_count = length(tau_grid)
-    column_count = min(3, slice_count)
-    row_count = ceil(Int, slice_count / column_count)
-    fig = Figure(size = (figure_size[1] + 250, figure_size[2] + 200), figure_padding = (70, 60, 50, 50))
-    colgap!(fig.layout, 70); rowgap!(fig.layout, 75)
+    geom = _phase_space_grid_geometry(length(tau_grid); has_colorbar = true, figure_size = figure_size)
+    column_count, row_count = geom.ncols, geom.nrows
+    fig = Figure(size = geom.size, figure_padding = geom.padding)
+    colgap!(fig.layout, geom.colgap); rowgap!(fig.layout, geom.rowgap)
     sc_handle = nothing
 
     for (index, tau) in enumerate(tau_grid)
@@ -205,8 +204,8 @@ function plot_pr_phase_space_grid_2d(
         ax = Axis(
             fig[row, col],
             title = L"\tau = %$(string(round(tau, digits = 2)))\,\mathrm{fm}/c",
-            titlesize = 24, xlabel = x_label, ylabel = y_label,
-            xlabelsize = 22, ylabelsize = 22, xticklabelsize = 16, yticklabelsize = 16,
+            titlesize = 26, xlabel = x_label, ylabel = y_label,
+            xlabelsize = 25, ylabelsize = 25, xticklabelsize = 16, yticklabelsize = 18,
             xticks = LinearTicks(4), yticks = LinearTicks(4),
             xautolimitmargin = (0.05, 0.05), yautolimitmargin = (0.05, 0.05)
         )
@@ -238,6 +237,7 @@ function plot_pr_phase_space_grid_3d(
         markersize = 5,
         normalize_method = :zscore,
         return_normalized = false,
+        figure_size = nothing,
         n_calc = 10_000,
         n_plot = 5_000,
         seed = 5,
@@ -246,11 +246,10 @@ function plot_pr_phase_space_grid_3d(
     )
     set_publication_theme()
     eff_k = something(k_neighbor, k)
-    slice_count = length(tau_grid)
-    column_count = min(3, slice_count)
-    row_count = ceil(Int, slice_count / column_count)
-    fig = Figure(size = (760 * column_count + 240, 650 * row_count), figure_padding = (40, 50, 40, 40))
-    colgap!(fig.layout, 36); rowgap!(fig.layout, 36)
+    geom = _phase_space_grid_geometry(length(tau_grid); has_colorbar = true, figure_size = figure_size)
+    column_count, row_count = geom.ncols, geom.nrows
+    fig = Figure(size = geom.size, figure_padding = geom.padding)
+    colgap!(fig.layout, geom.colgap); rowgap!(fig.layout, geom.rowgap)
     sc_handle = nothing
 
     for (index, tau) in enumerate(tau_grid)
@@ -267,13 +266,13 @@ function plot_pr_phase_space_grid_3d(
         ax = Axis3(
             cell[1, 1],
             title = L"\tau = %$(string(round(tau, digits = 2)))\,\mathrm{fm}/c",
-            titlesize = 24, titlegap = 12,
+            titlesize = 22, titlegap = 8,
             xlabel = x_label, ylabel = y_label, zlabel = z_label,
-            xlabelsize = 22, ylabelsize = 22, zlabelsize = 22,
-            xticklabelsize = 16, yticklabelsize = 16, zticklabelsize = 16,
+            xlabelsize = 18, ylabelsize = 18, zlabelsize = 18,
+            xticklabelsize = 14, yticklabelsize = 14, zticklabelsize = 14,
             azimuth = azimuth, elevation = elevation, xreversed = xreversed,
-            xlabeloffset = 55, ylabeloffset = 55, zlabeloffset = 65,
-            protrusions = (105, 50, 88, 52),
+            xlabeloffset = 42, ylabeloffset = 42, zlabeloffset = 52,
+            protrusions = (88, 35, 62, 35),
             xypanelcolor = RGBf(0.98, 0.98, 0.985),
             xzpanelcolor = RGBf(0.98, 0.98, 0.985),
             yzpanelcolor = RGBf(0.98, 0.98, 0.985),

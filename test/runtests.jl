@@ -252,6 +252,12 @@ using GLMakie
 
         fig_attr_cap_false = plot_phase_space_grid(same_temperature_data, [0.2, 0.4], :tauT, :A; Attractor = false)
         @test !any(p -> p isa GLMakie.Lines, fig_attr_cap_false.content[1].scene.plots)
+
+        fig_attr_pos_true = plot_phase_space_grid(same_temperature_data, [0.2, 0.4], :tauT, :A, true)
+        @test any(p -> p isa GLMakie.Lines, fig_attr_pos_true.content[1].scene.plots)
+
+        fig_attr_pos_false = plot_phase_space_grid(same_temperature_data, [0.2, 0.4], :tauT, :A, false)
+        @test !any(p -> p isa GLMakie.Lines, fig_attr_pos_false.content[1].scene.plots)
     end
 
     @testset "scan_dimension_from_data" begin
