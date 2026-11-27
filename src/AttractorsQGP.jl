@@ -94,12 +94,10 @@ export estimate_lid, estimate_twonn, scan_intrinsic_dimensions, spectral_dimensi
 export estimate_scale_dimension, run_LLE, compute_polynomial_lle
 export lle, run_lle_per_time, run_lle_for_selected_taus, lle_spectrum, lle_spectrum_over_k, spectrum_statistics, scan_lle_spectrum
 
-# Local PCA & Zamrożone skale
 export dims, normalize_max, apply_normalization, swiss_roll, compute_lpca
 export compute_local_pr_dimension, scan_local_pr_dimension
 export compute_initial_scales, apply_frozen_scales, lpca_frozen_slice, k_sweep_frozen, scan_lpca_frozen
 
-# RMT & Marchenko-Pastur
 export marchenko
 # PINN
 # export PINNConfig, build_pinn_network, normalize_pinn_input, denormalize_pinn_output, pinn_predict
