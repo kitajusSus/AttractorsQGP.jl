@@ -215,6 +215,22 @@ end
 scan_local_pr_dimension(dataset::AbstractArray{<:Real, 3}, args...; kwargs...) =
     scan_local_pr_dimension(to_2d_local_lpca(dataset), args...; kwargs...)
 
+function _estimate_mode(vals::AbstractVector{<:Real}, low::Real, high::Real; n_bins::Integer = 40)
+    isempty(vals) && return NaN
+    high <= low && return Float64(first(vals))
+    bin_width = (high - low) / n_bins
+    counts = zeros(Int, n_bins)
+    @inbounds for v in vals
+        if isfinite(v) && (low <= v <= high)
+            idx = clamp(floor(Int, (v - low) / bin_width) + 1, 1, n_bins)
+            counts[idx] += 1
+        end
+    end
+    max_c, max_idx = findmax(counts)
+    max_c == 0 && return median(vals)
+    return low + (max_idx - 0.5) * bin_width
+end
+
 function lpca_frozen_slice(
         dataset::AbstractMatrix{<:Real},
         tau::Real,
@@ -253,6 +269,8 @@ function lpca_frozen_slice(
     evals_mean ./= N
     return (
         mean_dpr = mean(d_pr),
+        median_dpr = median(d_pr),
+        mode_dpr = _estimate_mode(d_pr, 1.0, Float64(D)),
         std_dpr = std(d_pr),
         d_pr = d_pr,
         mean_evals = evals_mean,
@@ -279,6 +297,8 @@ function k_sweep_frozen(
 
     n_k = length(k_range)
     mean_dpr = zeros(Float64, n_k)
+    median_dpr = zeros(Float64, n_k)
+    mode_dpr = zeros(Float64, n_k)
     std_dpr = zeros(Float64, n_k)
     mean_ratios = zeros(Float64, n_k)
 
@@ -299,6 +319,8 @@ function k_sweep_frozen(
         end
 
         mean_dpr[kid] = mean(d_pr)
+        median_dpr[kid] = median(d_pr)
+        mode_dpr[kid] = _estimate_mode(d_pr, 1.0, Float64(D))
         std_dpr[kid] = std(d_pr)
         mean_ratios[kid] = ev_accum[end] / max(ev_accum[1], 1.0e-35)
     end
@@ -306,6 +328,8 @@ function k_sweep_frozen(
     return (
         k_values = collect(k_range),
         mean_dpr = mean_dpr,
+        median_dpr = median_dpr,
+        mode_dpr = mode_dpr,
         std_dpr = std_dpr,
         mean_ratios = mean_ratios,
         tau = tau,

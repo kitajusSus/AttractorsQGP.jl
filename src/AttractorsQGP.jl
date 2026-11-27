@@ -176,6 +176,8 @@ function run_main(
     return (solutions = solutions, dataset = dataset)
 end
 
+
+#dodatkowa funkcja stara nieużyteczna
 function run_main(
         model::HJSWwModel;
         n_points::Integer = 5000,

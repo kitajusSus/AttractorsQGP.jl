@@ -44,7 +44,6 @@ ps = ComponentArray{Float64}(ps_raw)
 opt = Optimisers.Adam(1.0e-3)
 opt_state = Optimisers.setup(opt, ps)
 
-println("Training neural network on HJSW data...")
 for epoch in 1:2000
     loss_val, (∇ps,) = Zygote.withgradient(ps) do p
         Y_pred, _ = nn(X_train, p, st)

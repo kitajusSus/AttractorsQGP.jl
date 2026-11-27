@@ -71,6 +71,16 @@ function marchenko(
         color = colors[1], linestyle = :dash, linewidth = 2.5,
         label = L"\langle d_{\mathrm{PR}} \rangle = %$(round(slice_res.mean_dpr, digits=2))"
     )
+    vlines!(
+        ax1, [slice_res.median_dpr],
+        color = colors[2], linestyle = :dashdot, linewidth = 2.5,
+        label = L"\mathrm{med}(d_{\mathrm{PR}}) = %$(round(slice_res.median_dpr, digits=2))"
+    )
+    vlines!(
+        ax1, [slice_res.mode_dpr],
+        color = :black, linestyle = :dot, linewidth = 2.5,
+        label = L"\mathrm{mode}(d_{\mathrm{PR}}) = %$(round(slice_res.mode_dpr, digits=2))"
+    )
     axislegend(ax1, position = :rt, labelsize = 12)
 
     ax2 = Axis(
@@ -78,7 +88,7 @@ function marchenko(
         title = L"\text{(b) Scan plateau } \langle d_{\mathrm{PR}}(K) \rangle",
         xlabel = L"K \text{ (Number of KNN)} \text{ from } K = [ %$(minimum(K_range)) \text{ to } %$(maximum(K_range))]",
         ylabel = L"\langle d_{\mathrm{PR}} \rangle",
-        limits = (minimum(k_list), maximum(k_list), 0.95, D + 0.05)
+        limits = (minimum(k_list), maximum(k_list), 0, D + 0.05)
     )
     band!(
         ax2, sweep_res.k_values,
@@ -87,6 +97,8 @@ function marchenko(
         color = (colors[4], 0.2)
     )
     lines!(ax2, sweep_res.k_values, sweep_res.mean_dpr, color = colors[4], linewidth = 2.8, label = L"\langle d_{\mathrm{PR}} \rangle \pm 1\sigma")
+    lines!(ax2, sweep_res.k_values, sweep_res.median_dpr, color = colors[2], linestyle = :dashdot, linewidth = 2.5, label = L"\mathrm{med}(d_{\mathrm{PR}})")
+    lines!(ax2, sweep_res.k_values, sweep_res.mode_dpr, color = :black, linestyle = :dot, linewidth = 2.5, label = L"\mathrm{mode}(d_{\mathrm{PR}})")
     vlines!(ax2, [K], color = colors[1], linestyle = :dash, linewidth = 2.0, label = L"K = %$(K)")
     axislegend(ax2, position = :rb, labelsize = 12)
     # testowy wykres narazie zakomentowany
@@ -117,6 +129,8 @@ function marchenko(
         fig = fig,
         stats = (
             mean_dpr = slice_res.mean_dpr,
+            median_dpr = slice_res.median_dpr,
+            mode_dpr = slice_res.mode_dpr,
             mean_evals = slice_res.mean_evals,
             mp_band = mp_band,
         ),

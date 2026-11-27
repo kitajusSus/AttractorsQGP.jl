@@ -3,7 +3,6 @@
 using CairoMakie
 using AttractorsQGP
 Cairo.activate!()
-
 """
     looking_for_plateu()
 

@@ -1,7 +1,7 @@
 using BenchmarkTools
 
 # include("../src/AttractorsQGP.jl")
-using .AttractorsQGP
+@btime using .AttractorsQGP
 
 println("Running baseline benchmark...")
 println("model")
